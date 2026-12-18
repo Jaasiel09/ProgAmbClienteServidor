@@ -1,0 +1,13 @@
+.git
+.gitignore
+.github
+*.env
+*.log
+dist
+reports
+__pycache__
+*.pyc
+.pytest_cache
+.pylibs
+test_api.py
+smoke.py

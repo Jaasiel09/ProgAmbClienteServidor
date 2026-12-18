@@ -1,0 +1,49 @@
+name: CI Préstamos (Unidad 4)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'unidad4/codigo/prestamos-ci/**'
+      - '.github/workflows/ci-unidad4.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'unidad4/codigo/prestamos-ci/**'
+      - '.github/workflows/ci-unidad4.yml'
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: unidad4/codigo/prestamos-ci
+    env:
+      JWT_SECRET: clave-de-ci-con-mas-de-32-caracteres-2026
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Suite completa (informativa)
+        run: pytest -q --junitxml=reports/all.xml
+
+      - name: Casos críticos (JUnit)
+        run: pytest -q -m critical --junitxml=reports/critical.xml
+
+      - name: Quality Gate 9/9
+        run: python gate.py reports/critical.xml
+
+      - name: Subir reportes XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-xml-unidad4
+          path: unidad4/codigo/prestamos-ci/reports/*.xml

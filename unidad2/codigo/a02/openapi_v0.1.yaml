@@ -1,0 +1,399 @@
+openapi: 3.1.2
+info:
+  title: API de Préstamo de Equipos del IT Chiná
+  version: 0.1.0
+  summary: Borrador v0.1 del contrato OpenAPI del Sistema de Préstamo de Equipos del
+    IT Chiná
+  description: Borrador inicial del contrato OpenAPI (carentzas deliberadas; se corrigen
+    en OBS-01..OBS-06).
+servers:
+- url: http://localhost:8000/api/v1
+security: []
+tags:
+- name: Equipos
+- name: Préstamos
+paths:
+  /equipos:
+    get:
+      tags:
+      - Equipos
+      operationId: listarEquipos
+      summary: Listar equipos
+      parameters:
+      - name: estado
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 10
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      responses:
+        '200':
+          description: Lista de equipos (200 OK)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Equipo'
+    post:
+      tags:
+      - Equipos
+      operationId: crearEquipo
+      summary: Crear equipo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipoCreate'
+      responses:
+        '201':
+          description: Equipo creado (201 Created)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+        '409':
+          description: Conflicto al crear el equipo (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Error de validación (422 Unprocessable Entity)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /equipos/{equipoId}:
+    parameters:
+    - name: equipoId
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - Equipos
+      operationId: obtenerEquipo
+      summary: Obtener un equipo por ID
+      responses:
+        '200':
+          description: Equipo encontrado (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+        '404':
+          description: Equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Equipos
+      operationId: actualizarEquipo
+      summary: Actualizar un equipo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipoUpdate'
+      responses:
+        '200':
+          description: Equipo actualizado (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+        '404':
+          description: Equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflicto al actualizar el equipo (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Equipos
+      operationId: eliminarEquipo
+      summary: Eliminar un equipo
+      responses:
+        '204':
+          description: Equipo eliminado (204 No Content, sin cuerpo)
+        '404':
+          description: Equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Equipo con préstamos activos (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /prestamos:
+    post:
+      tags:
+      - Préstamos
+      operationId: crearPrestamo
+      summary: Crear un préstamo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestamoCreate'
+      responses:
+        '201':
+          description: Préstamo creado (201 Created)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+        '404':
+          description: Usuario o equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Regla de negocio violada (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Error de validación (422 Unprocessable Entity)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /prestamos/{prestamoId}:
+    parameters:
+    - name: prestamoId
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - Préstamos
+      operationId: obtenerPrestamo
+      summary: Obtener un préstamo por ID
+      responses:
+        '200':
+          description: Préstamo encontrado (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+        '404':
+          description: Préstamo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /prestamos/{prestamoId}/devolucion:
+    parameters:
+    - name: prestamoId
+      in: path
+      required: true
+      schema:
+        type: integer
+    patch:
+      tags:
+      - Préstamos
+      operationId: devolverEquipo
+      summary: Devolver el equipo del préstamo (ruta de acción)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestamoPatch'
+      responses:
+        '200':
+          description: Préstamo devuelto (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+        '404':
+          description: Préstamo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: La devolución ya fue registrada (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Equipo:
+      type: object
+      required:
+      - id
+      - nombre
+      - tipo
+      - marca
+      - modelo
+      - numero_inventario
+      - estado
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        tipo:
+          type: string
+        marca:
+          type: string
+        modelo:
+          type: string
+        numero_inventario:
+          type: string
+        estado:
+          type: string
+          enum:
+          - disponible
+          - prestado
+          - mantenimiento
+    EquipoCreate:
+      type: object
+      required:
+      - nombre
+      - tipo
+      - marca
+      - modelo
+      - numero_inventario
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+        tipo:
+          type: string
+          minLength: 1
+        marca:
+          type: string
+          minLength: 1
+        modelo:
+          type: string
+          minLength: 1
+        numero_inventario:
+          type: string
+          minLength: 1
+    EquipoUpdate:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+        tipo:
+          type: string
+          minLength: 1
+        marca:
+          type: string
+          minLength: 1
+        modelo:
+          type: string
+          minLength: 1
+        numero_inventario:
+          type: string
+          minLength: 1
+    PrestamoCreate:
+      type: object
+      required:
+      - usuario_id
+      - equipo_id
+      - fecha_prestamo
+      properties:
+        usuario_id:
+          type: integer
+        equipo_id:
+          type: integer
+        fecha_prestamo:
+          type: string
+          format: date
+    PrestamoPatch:
+      type: object
+      required:
+      - estado
+      properties:
+        estado:
+          type: string
+          enum:
+          - devuelto
+          - cancelado
+    Prestamo:
+      type: object
+      required:
+      - id
+      - usuario_id
+      - equipo_id
+      - fecha_prestamo
+      - fecha_devolucion
+      - estado
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+        equipo_id:
+          type: integer
+        fecha_prestamo:
+          type: string
+          format: date
+        fecha_devolucion:
+          type: string
+          format: date
+        estado:
+          type: string
+          enum:
+          - activo
+          - devuelto
+          - cancelado
+    Error:
+      type: object
+      required:
+      - codigo
+      properties:
+        codigo:
+          type: string
+        mensaje:
+          type: string

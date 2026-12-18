@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Laboratorio: sondeo vs WebSocket</title>
+  <style>
+    :root{font-family:system-ui,Segoe UI,sans-serif;color:#14263c;background:#f2f6fa}
+    body{max-width:960px;margin:32px auto;padding:0 16px}
+    .panel{background:white;padding:25px;border-radius:16px;box-shadow:0 8px 26px #0f305018}
+    h1{color:#103657;margin:0 0 9px} p{color:#476078}
+    button{border:0;padding:12px 20px;border-radius:9px;background:#087e96;color:white;font-weight:700;cursor:pointer}
+    button:disabled{background:#95a7b5;cursor:not-allowed}
+    button+button{margin-left:9px;background:#dc8d2e}
+    table{width:100%;border-collapse:collapse;margin-top:22px;font-size:15px}
+    th,td{text-align:center;border-bottom:1px solid #dce6ee;padding:13px 6px}
+    th:first-child,td:first-child{text-align:left}
+    th{background:#e7f2f7;color:#17465c}
+    #estado{margin:16px 0;font-weight:700;color:#087e96}
+    small{color:#65778a}
+  </style>
+</head>
+<body>
+<main class="panel">
+  <h1>Laboratorio de comunicación en tiempo real</h1>
+  <p>Compara sondeo HTTP cada 1 s, sondeo cada 3 s y WebSocket en la MISMA sesión.</p>
+  <button id="iniciar">Iniciar medición de 60 s</button>
+  <button id="exportar" disabled>Exportar CSV</button>
+  <div id="estado" role="status">Listo para iniciar.</div>
+  <table>
+    <thead><tr><th>Técnica</th><th>Solicitudes HTTP</th><th>Mensajes WS</th><th>Cambios vistos</th><th>Promedio (ms)</th><th>JSON (bytes)</th></tr></thead>
+    <tbody id="resultados"></tbody>
+  </table>
+  <p><small>JSON (bytes): únicamente cuerpos de respuesta y mensajes, sin cabeceras HTTP ni tramas WebSocket. El promedio es latencia de detección local; no es RTT.</small></p>
+</main>
+<script>
+const duracionMs = 60000;
+const nombres = {p1:"Sondeo / 1 s",p3:"Sondeo / 3 s",ws:"WebSocket"};
+const claves = ["p1","p3","ws"];
+let mediciones, socket, running=false, intervalos=[], fin;
+const codificador = new TextEncoder();
+const $ = id => document.getElementById(id);
+
+function inicializar() {
+  mediciones = Object.fromEntries(claves.map(k => [k,{
+    requests:0, messages:0, bytes:0, vistos:new Set(), latencias:[], ocupado:false
+  }]));
+  dibujar();
+}
+function dibujar() {
+  $("resultados").innerHTML = claves.map(k => {
+    const m=mediciones[k];
+    const promedio=m.latencias.length
+      ? Math.round(m.latencias.reduce((a,b)=>a+b,0)/m.latencias.length) : "—";
+    return `<tr><td>${nombres[k]}</td><td>${m.requests}</td>
+      <td>${m.messages}</td><td>${m.vistos.size}/11</td>
+      <td>${promedio}</td><td>${m.bytes}</td></tr>`;
+  }).join("");
+}
+function registrar(k, texto, evento) {
+  const m=mediciones[k];
+  m.bytes += codificador.encode(texto).length;
+  if (evento.id > 0 && !m.vistos.has(evento.id)) {
+    m.vistos.add(evento.id);
+    m.latencias.push(Math.max(0, Date.now()-evento.emitted_ms));
+  }
+  dibujar();
+}
+async function conectarWS() {
+  return new Promise((resolver, rechazar) => {
+    const protocolo=location.protocol==="https:" ? "wss:" : "ws:";
+    socket=new WebSocket(`${protocolo}//${location.host}/ws`);
+    socket.onopen=resolver;
+    socket.onerror=()=>rechazar(new Error("No se pudo abrir WebSocket"));
+    socket.onmessage=ev=>{
+      if (!running) return;
+      const m=mediciones.ws;
+      m.messages++;
+      registrar("ws",ev.data,JSON.parse(ev.data));
+    };
+  });
+}
+async function sondear(k) {
+  const m=mediciones[k];
+  if (!running || m.ocupado) return;
+  m.ocupado=true;
+  m.requests++;
+  try {
+    const respuesta=await fetch("/api/estado",{cache:"no-store"});
+    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+    const texto=await respuesta.text();
+    registrar(k,texto,JSON.parse(texto));
+  } catch (error) {
+    $("estado").textContent=`Error de sondeo: ${error.message}`;
+  } finally {
+    m.ocupado=false;
+    dibujar();
+  }
+}
+function detener() {
+  running=false;
+  intervalos.forEach(clearInterval);
+  clearTimeout(fin);
+  if (socket && socket.readyState===WebSocket.OPEN) socket.close();
+  $("iniciar").disabled=false;
+  $("exportar").disabled=false;
+  $("estado").textContent="Prueba finalizada. Analiza y exporta los resultados.";
+  dibujar();
+}
+async function iniciar() {
+  $("iniciar").disabled=true;
+  $("exportar").disabled=true;
+  inicializar();
+  $("estado").textContent="Conectando y preparando escenario...";
+  try {
+    await conectarWS();
+    const respuesta=await fetch("/api/iniciar",{method:"POST"});
+    if (!respuesta.ok) throw new Error("No pudo iniciarse el experimento");
+    running=true;
+    $("estado").textContent="Midiendo durante 60 s. Mantén esta pestaña activa.";
+    sondear("p1"); sondear("p3");
+    intervalos=[setInterval(()=>sondear("p1"),1000),
+                setInterval(()=>sondear("p3"),3000)];
+    fin=setTimeout(detener,duracionMs);
+  } catch (error) {
+    $("estado").textContent=`Error: ${error.message}`;
+    $("iniciar").disabled=false;
+    if (socket) socket.close();
+  }
+}
+function exportar() {
+  const filas=[["metodo","solicitudes_http","mensajes_ws","cambios_vistos",
+    "latencia_media_ms","json_bytes"]];
+  claves.forEach(k=>{
+    const m=mediciones[k];
+    const media=m.latencias.length
+      ? (m.latencias.reduce((a,b)=>a+b,0)/m.latencias.length).toFixed(1) : "";
+    filas.push([nombres[k],m.requests,m.messages,m.vistos.size,media,m.bytes]);
+  });
+  const contenido=filas.map(f=>f.join(",")).join("\n");
+  const enlace=document.createElement("a");
+  enlace.href=URL.createObjectURL(new Blob([contenido],{type:"text/csv;charset=utf-8"}));
+  enlace.download="comparacion_polling_websocket.csv";
+  enlace.click();
+  setTimeout(()=>URL.revokeObjectURL(enlace.href),1000);
+}
+$("iniciar").onclick=iniciar;
+$("exportar").onclick=exportar;
+inicializar();
+</script>
+</body>
+</html>

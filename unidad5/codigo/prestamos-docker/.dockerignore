@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+*.log
+*.md
+__pycache__
+*.pyc
+.pytest_cache
+.pylibs
+tests
+dist

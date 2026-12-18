@@ -1,0 +1,12 @@
+PRÁCTICA UNIDAD 3: SONDEO HTTP VS WEBSOCKET
+
+Windows PowerShell:
+  py -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  .\.venv\Scripts\python.exe -m uvicorn app:app --reload
+
+Abre http://127.0.0.1:8000 y haz clic en Iniciar medición de 60 s.
+Realiza tres ensayos. Mantén una sola pestaña activa.
+
+Archivos: app.py, index.html, requirements.txt.
+El script verificar_navegador.py NO es necesario para la práctica y no se incluye.

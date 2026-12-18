@@ -1,0 +1,89 @@
+name: CI Unidad 5 verify-build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'unidad5/codigo/prestamos-ci/**'
+      - '.github/workflows/ci-unidad5.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'unidad5/codigo/prestamos-ci/**'
+      - '.github/workflows/ci-unidad5.yml'
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: unidad5/codigo/prestamos-ci
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      HOST_PORT: "8002"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Instalar dependencias de prueba
+        run: pip install -r requirements-test.txt
+
+      - name: Pruebas críticas (pytest)
+        run: pytest -q --junitxml=reports/junit.xml
+
+      - name: Publicar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-${{ github.sha }}
+          path: unidad5/codigo/prestamos-ci/reports/junit.xml
+
+      - name: Construir imágenes etiquetadas con el SHA
+        run: docker compose build
+
+      - name: Levantar la solución y esperar healthy
+        run: docker compose up -d --no-build --wait --wait-timeout 120
+
+      - name: Prueba de humo (5/5)
+        run: python3 smoke.py --base-url http://127.0.0.1:8002
+
+      - name: Exportar imágenes
+        run: |
+          mkdir -p dist
+          docker image save -o dist/images.tar \
+            itchina/inventory:${IMAGE_TAG} itchina/loans:${IMAGE_TAG}
+
+      - name: Armar artefacto dist y checksums
+        run: |
+          cp compose.yaml test.env dev.env dist/
+          echo "${IMAGE_TAG}" > dist/commit.txt
+          (cd dist && sha256sum images.tar compose.yaml test.env dev.env commit.txt > SHA256SUMS)
+
+      - name: Publicar artefacto solucion-<SHA>
+        uses: actions/upload-artifact@v4
+        with:
+          name: solucion-${{ github.sha }}
+          path: unidad5/codigo/prestamos-ci/dist/
+
+      - name: Logs y apagado
+        if: always()
+        run: |
+          mkdir -p logs
+          docker compose ps -a > logs/ps.txt || true
+          docker compose logs --no-color > logs/compose.log || true
+          docker compose down || true
+
+      - name: Publicar logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ github.sha }}
+          path: unidad5/codigo/prestamos-ci/logs/

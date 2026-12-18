@@ -1,0 +1,53 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Laboratorio de salas</title>
+<style>body{font:16px system-ui;background:#eef4f7;color:#123047;max-width:850px;margin:40px auto;padding:20px}section{background:white;padding:20px;border-radius:12px;margin:15px 0}input,button,select{padding:10px;margin:4px}button{background:#006d77;color:white;border:0;border-radius:6px}pre{white-space:pre-wrap;max-height:300px;overflow:auto}</style>
+<h1>Campus Chat | Unidad 3</h1><section><input id="user" placeholder="Usuario"><input id="password" type="password" placeholder="Contraseña"><button id="login">Ingresar</button><button id="logout">Salir</button></section>
+<section><select id="room"><option>general</option><option>equipo-a</option><option>equipo-b</option></select><button id="connect">Conectar</button><button id="stop">Desconectar</button><p id="status">Sin conexión</p><input id="text" maxlength="200" placeholder="Mensaje"><button id="send" disabled>Enviar</button></section><section><h2>Registro de eventos</h2><pre id="log"></pre></section>
+<script>
+const $ = id => document.getElementById(id);
+let ws, timer, stable, attempts=0, generation=0, target='';
+const log = s => { $('log').textContent += new Date().toLocaleTimeString()+' '+s+'\n'; };
+function state(s, ready=false){ $('status').textContent=s; $('send').disabled=!ready; log(s); }
+function stop(){ generation++; clearTimeout(timer); clearTimeout(stable); if(ws) ws.close(1000); ws=null; state('Desconectado'); }
+async function login(){ stop(); const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:$('user').value,password:$('password').value})}); state(r.ok?'Sesión iniciada':'Acceso rechazado'); $('password').value=''; }
+async function connect(g){
+  if(g!==generation) return;
+  state('Verificando sesión');
+  try {
+    const r=await fetch('/session',{cache:'no-store',signal:AbortSignal.timeout(3000)});
+    if(g!==generation) return;
+    if(r.status===401){state('Sesión inválida: ingresa nuevamente');return;}
+    if(!r.ok) throw Error('HTTP');
+    const session=await r.json();
+    if(g!==generation) return;
+    if(!session.rooms.includes(target)){state('Sala no autorizada');return;}
+    const protocol=location.protocol==='https:'?'wss:':'ws:';
+    const socket=new WebSocket(protocol+'//'+location.host+'/ws/'+target); ws=socket;
+    state('Conectando a '+target);
+    socket.onmessage=e=>{
+      if(g!==generation) return;
+      const m=JSON.parse(e.data);
+      if(m.type==='ready'){
+        state('Conectado: '+m.room,true);
+        stable=setTimeout(()=>{attempts=0;},10000);
+      } else log(m.type==='message'?m.user+': '+m.text:m.text);
+    };
+    socket.onclose=e=>{
+      if(g!==generation) return;
+      clearTimeout(stable); state('Cierre '+e.code);
+      if([1000,1008].includes(e.code)) return;
+      retry(g);
+    };
+  } catch(e){ if(g===generation) retry(g); }
+}
+function retry(g){
+  if(attempts>=5){state('Límite alcanzado: conecta manualmente');return;}
+  const delay=1000*2**attempts+Math.floor(Math.random()*250);
+  attempts++; state('Reintento '+attempts+' en '+delay+' ms');
+  timer=setTimeout(()=>connect(g),delay);
+}
+$('login').onclick=()=>login().catch(()=>state('Error de red'));
+$('logout').onclick=async()=>{stop();try{const r=await fetch('/logout',{method:'POST'});state(r.ok?'Sesión cerrada':'No se pudo cerrar sesión');}catch{state('No se pudo cerrar sesión en servidor');}};
+$('connect').onclick=()=>{stop();attempts=0;target=$('room').value;connect(generation);};
+$('stop').onclick=stop;
+$('send').onclick=()=>{if(ws?.readyState===WebSocket.OPEN && $('text').value.trim()){ws.send(JSON.stringify({text:$('text').value}));$('text').value='';}};
+</script></html>

@@ -1,0 +1,28 @@
+# Dependencias y entorno local
+.pylibs/
+.opencode/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Material de trabajo local (no forma parte de la entrega)
+tools/
+Entrega_Final/
+unidad*/spec/
+unidad*/datos/
+unidad*/evidencias/
+unidad*/portada/
+unidad*/entrega/
+unidad*/scripts/
+U3_*/
+U3-*/
+*.log
+*.db
+*.sqlite
+.DS_Store
+Thumbs.db
+
+# Secretos locales
+.env
+*.zip

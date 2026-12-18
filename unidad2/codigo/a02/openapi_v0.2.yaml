@@ -1,0 +1,671 @@
+openapi: 3.1.2
+info:
+  title: API de Préstamo de Equipos del IT Chiná
+  version: 0.2.0
+  summary: Contrato v0.2 del contrato OpenAPI del Sistema de Préstamo de Equipos del
+    IT Chiná
+  description: Contrato intermedio tras aceptar las observaciones OBS-01..OBS-06.
+servers:
+- url: http://localhost:8000/api/v1
+- url: http://127.0.0.1:8000/api/v1
+security: []
+tags:
+- name: Equipos
+- name: Préstamos
+paths:
+  /equipos:
+    get:
+      tags:
+      - Equipos
+      operationId: listarEquipos
+      summary: Listar equipos
+      parameters:
+      - name: estado
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - disponible
+          - prestado
+          - mantenimiento
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 10
+          minimum: 1
+          maximum: 100
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      responses:
+        '200':
+          description: Lista de equipos (200 OK)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Equipo'
+              examples:
+                ListaEquipos:
+                  summary: Ejemplo
+                  value:
+                  - id: 1
+                    nombre: Dell Latitude 5540
+                    tipo: laptop
+                    marca: Dell
+                    modelo: Latitude 5540
+                    numero_inventario: INV-001
+                    estado: disponible
+    post:
+      tags:
+      - Equipos
+      operationId: crearEquipo
+      summary: Crear equipo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipoCreate'
+            examples:
+              EquipoCreate:
+                summary: Ejemplo
+                value:
+                  nombre: Dell Latitude 5540
+                  tipo: laptop
+                  marca: Dell
+                  modelo: Latitude 5540
+                  numero_inventario: INV-002
+      responses:
+        '201':
+          description: Equipo creado (201 Created)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+              examples:
+                Equipo:
+                  summary: Ejemplo
+                  value:
+                    id: 1
+                    nombre: Dell Latitude 5540
+                    tipo: laptop
+                    marca: Dell
+                    modelo: Latitude 5540
+                    numero_inventario: INV-001
+                    estado: disponible
+        '409':
+          description: Conflicto al crear el equipo (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                EquipoDuplicado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_DUPLICADO
+                      mensaje: Ya existe un equipo con ese número de inventario
+                      detalles:
+                        numero_inventario: INV-001
+        '422':
+          description: Error de validación (422 Unprocessable Entity)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                ValidacionError:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: VALIDACION_ERROR
+                      mensaje: La petición no cumple los requisitos de validación
+                      detalles: {}
+  /equipos/{equipoId}:
+    parameters:
+    - name: equipoId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    get:
+      tags:
+      - Equipos
+      operationId: obtenerEquipo
+      summary: Obtener un equipo por ID
+      responses:
+        '200':
+          description: Equipo encontrado (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+              examples:
+                Equipo:
+                  summary: Ejemplo
+                  value:
+                    id: 1
+                    nombre: Dell Latitude 5540
+                    tipo: laptop
+                    marca: Dell
+                    modelo: Latitude 5540
+                    numero_inventario: INV-001
+                    estado: disponible
+        '404':
+          description: Equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                EquipoNoEncontrado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_NO_ENCONTRADO
+                      mensaje: El equipo no existe
+                      detalles:
+                        equipo_id: 99
+    patch:
+      tags:
+      - Equipos
+      operationId: actualizarEquipo
+      summary: Actualizar un equipo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipoUpdate'
+            examples:
+              EquipoUpdate:
+                summary: Ejemplo
+                value:
+                  estado: mantenimiento
+      responses:
+        '200':
+          description: Equipo actualizado (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+              examples:
+                Equipo:
+                  summary: Ejemplo
+                  value:
+                    id: 1
+                    nombre: Dell Latitude 5540
+                    tipo: laptop
+                    marca: Dell
+                    modelo: Latitude 5540
+                    numero_inventario: INV-001
+                    estado: disponible
+        '404':
+          description: Equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                EquipoNoEncontrado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_NO_ENCONTRADO
+                      mensaje: El equipo no existe
+                      detalles:
+                        equipo_id: 99
+        '409':
+          description: Conflicto al actualizar el equipo (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                EquipoDuplicado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_DUPLICADO
+                      mensaje: Ya existe un equipo con ese número de inventario
+                      detalles:
+                        numero_inventario: INV-001
+    delete:
+      tags:
+      - Equipos
+      operationId: eliminarEquipo
+      summary: Eliminar un equipo
+      responses:
+        '204':
+          description: Equipo eliminado (204 No Content, sin cuerpo)
+        '404':
+          description: Equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                EquipoNoEncontrado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_NO_ENCONTRADO
+                      mensaje: El equipo no existe
+                      detalles:
+                        equipo_id: 99
+        '409':
+          description: Equipo con préstamos activos (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                EquipoConPrestamos:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_PRESTADO
+                      mensaje: No se puede eliminar un equipo con préstamos activos
+                      detalles:
+                        equipo_id: 1
+                        estado: prestado
+  /prestamos:
+    post:
+      tags:
+      - Préstamos
+      operationId: crearPrestamo
+      summary: Crear un préstamo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestamoCreate'
+            examples:
+              PrestamoCreate:
+                summary: Ejemplo
+                value:
+                  usuario_id: 1
+                  equipo_id: 1
+                  fecha_prestamo: '2026-12-17'
+      responses:
+        '201':
+          description: Préstamo creado (201 Created)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+              examples:
+                Prestamo:
+                  summary: Ejemplo
+                  value:
+                    id: 1
+                    usuario_id: 1
+                    equipo_id: 1
+                    fecha_prestamo: '2026-12-17'
+                    fecha_devolucion: null
+                    estado: activo
+        '404':
+          description: Usuario o equipo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                UsuarioNoEncontrado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: USUARIO_NO_ENCONTRADO
+                      mensaje: El usuario no existe
+                      detalles:
+                        usuario_id: 99
+                EquipoNoEncontrado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_NO_ENCONTRADO
+                      mensaje: El equipo no existe
+                      detalles:
+                        equipo_id: 99
+        '409':
+          description: Regla de negocio violada (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                UsuarioInactivo:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: USUARIO_INACTIVO
+                      mensaje: El usuario no está activo
+                      detalles:
+                        usuario_id: 3
+                        estado: inactivo
+                LimitePrestamos:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: LIMITE_PRESTAMOS
+                      mensaje: El usuario ya alcanzó el máximo de préstamos activos
+                      detalles:
+                        usuario_id: 1
+                        maximo: 2
+                        activos: 2
+                EquipoNoDisponible:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: EQUIPO_NO_DISPONIBLE
+                      mensaje: El equipo no está disponible para préstamo
+                      detalles:
+                        equipo_id: 1
+                        estado: prestado
+        '422':
+          description: Error de validación (422 Unprocessable Entity)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                ValidacionError:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: VALIDACION_ERROR
+                      mensaje: La petición no cumple los requisitos de validación
+                      detalles: {}
+  /prestamos/{prestamoId}:
+    parameters:
+    - name: prestamoId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    get:
+      tags:
+      - Préstamos
+      operationId: obtenerPrestamo
+      summary: Obtener un préstamo por ID
+      responses:
+        '200':
+          description: Préstamo encontrado (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+              examples:
+                Prestamo:
+                  summary: Ejemplo
+                  value:
+                    id: 1
+                    usuario_id: 1
+                    equipo_id: 1
+                    fecha_prestamo: '2026-12-17'
+                    fecha_devolucion: null
+                    estado: activo
+        '404':
+          description: Préstamo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                PrestamoNoEncontrado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: PRESTAMO_NO_ENCONTRADO
+                      mensaje: El préstamo no existe
+                      detalles:
+                        prestamo_id: 99
+    patch:
+      tags:
+      - Préstamos
+      operationId: actualizarEstadoPrestamo
+      summary: Actualizar el estado del préstamo (devuelto/cancelado)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestamoPatch'
+            examples:
+              PrestamoPatch:
+                summary: Ejemplo
+                value:
+                  estado: devuelto
+      responses:
+        '200':
+          description: Préstamo actualizado (200 OK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+              examples:
+                Prestamo:
+                  summary: Ejemplo
+                  value:
+                    id: 1
+                    usuario_id: 1
+                    equipo_id: 1
+                    fecha_prestamo: '2026-12-17'
+                    fecha_devolucion: null
+                    estado: activo
+        '404':
+          description: Préstamo no encontrado (404 Not Found)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                PrestamoNoEncontrado:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: PRESTAMO_NO_ENCONTRADO
+                      mensaje: El préstamo no existe
+                      detalles:
+                        prestamo_id: 99
+        '409':
+          description: La devolución ya fue registrada (409 Conflict)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                DevolucionDuplicada:
+                  summary: Ejemplo
+                  value:
+                    error:
+                      codigo: DEVOLUCION_DUPLICADA
+                      mensaje: El préstamo ya está devuelto
+                      detalles:
+                        prestamo_id: 1
+                        estado: devuelto
+components:
+  schemas:
+    Equipo:
+      type: object
+      required:
+      - id
+      - nombre
+      - tipo
+      - marca
+      - modelo
+      - numero_inventario
+      - estado
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        tipo:
+          type: string
+        marca:
+          type: string
+        modelo:
+          type: string
+        numero_inventario:
+          type: string
+        estado:
+          type: string
+          enum:
+          - disponible
+          - prestado
+          - mantenimiento
+      additionalProperties: false
+    EquipoCreate:
+      type: object
+      required:
+      - nombre
+      - tipo
+      - marca
+      - modelo
+      - numero_inventario
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+        tipo:
+          type: string
+          minLength: 1
+        marca:
+          type: string
+          minLength: 1
+        modelo:
+          type: string
+          minLength: 1
+        numero_inventario:
+          type: string
+          minLength: 1
+      additionalProperties: false
+    EquipoUpdate:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+        tipo:
+          type: string
+          minLength: 1
+        marca:
+          type: string
+          minLength: 1
+        modelo:
+          type: string
+          minLength: 1
+        numero_inventario:
+          type: string
+          minLength: 1
+        estado:
+          type: string
+          enum:
+          - disponible
+          - prestado
+          - mantenimiento
+      additionalProperties: false
+    PrestamoCreate:
+      type: object
+      required:
+      - usuario_id
+      - equipo_id
+      - fecha_prestamo
+      properties:
+        usuario_id:
+          type: integer
+          minimum: 1
+        equipo_id:
+          type: integer
+          minimum: 1
+        fecha_prestamo:
+          type: string
+          format: date
+      additionalProperties: false
+    PrestamoPatch:
+      type: object
+      required:
+      - estado
+      properties:
+        estado:
+          type: string
+          enum:
+          - devuelto
+          - cancelado
+      additionalProperties: false
+    Prestamo:
+      type: object
+      required:
+      - id
+      - usuario_id
+      - equipo_id
+      - fecha_prestamo
+      - fecha_devolucion
+      - estado
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+        equipo_id:
+          type: integer
+        fecha_prestamo:
+          type: string
+          format: date
+        fecha_devolucion:
+          type:
+          - string
+          - 'null'
+          format: date
+        estado:
+          type: string
+          enum:
+          - activo
+          - devuelto
+          - cancelado
+      additionalProperties: false
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - codigo
+          - mensaje
+          - detalles
+          properties:
+            codigo:
+              type: string
+            mensaje:
+              type: string
+            detalles:
+              oneOf:
+              - type: 'null'
+              - type: array
+              - type: object
